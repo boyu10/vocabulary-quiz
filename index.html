@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lexis Quiz</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"],
+          },
+          colors: {
+            ink: "#0f172a",
+            panel: "#111c31",
+            line: "rgba(148, 163, 184, 0.18)",
+          },
+          boxShadow: {
+            bloom: "0 0 34px rgba(99, 102, 241, 0.34)",
+            emerald: "0 0 32px rgba(16, 185, 129, 0.28)",
+            rose: "0 0 30px rgba(244, 63, 94, 0.25)",
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap");
+
+    :root {
+      --accent: #6366f1;
+      --accent-soft: rgba(99, 102, 241, 0.18);
+      --accent-strong: rgba(99, 102, 241, 0.42);
+    }
+
+    * {
+      box-sizing: border-box;
+      letter-spacing: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      overflow-x: hidden;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(99, 102, 241, 0.16), transparent 28%),
+        radial-gradient(circle at 84% 18%, rgba(16, 185, 129, 0.12), transparent 30%),
+        linear-gradient(135deg, #08111f 0%, #0f172a 48%, #111827 100%);
+      color: #e5edf8;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    }
+
+    button {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .scene {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(42px);
+      transition: opacity 420ms ease, transform 520ms cubic-bezier(.2, .8, .2, 1);
+    }
+
+    .scene.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(0);
+    }
+
+    .scene.exit-left {
+      opacity: 0;
+      transform: translateX(-52px);
+    }
+
+    .scene.enter-right {
+      opacity: 0;
+      transform: translateX(52px);
+    }
+
+    .shell {
+      min-height: 100vh;
+      position: relative;
+      isolation: isolate;
+    }
+
+    .grid-glow {
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+      background-size: 54px 54px;
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,.74), transparent 84%);
+      pointer-events: none;
+    }
+
+    .glass-panel {
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      background: linear-gradient(145deg, rgba(17, 28, 49, 0.92), rgba(15, 23, 42, 0.78));
+      box-shadow: 0 24px 80px rgba(2, 6, 23, 0.42);
+      backdrop-filter: blur(18px);
+    }
+
+    .difficulty-btn {
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.62);
+      transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease, background 180ms ease, color 180ms ease;
+    }
+
+    .difficulty-btn:hover,
+    .option-btn:hover,
+    .command-btn:hover {
+      transform: translateY(-2px) scale(1.01);
+    }
+
+    .difficulty-btn:active,
+    .option-btn:active,
+    .command-btn:active {
+      transform: translateY(1px) scale(0.985);
+    }
+
+    .difficulty-btn.selected {
+      color: white;
+      border-color: var(--accent);
+      background: linear-gradient(135deg, var(--accent-soft), rgba(15, 23, 42, 0.78));
+      box-shadow: 0 0 0 1px var(--accent-strong), 0 18px 42px var(--accent-soft);
+      transform: scale(1.045);
+    }
+
+    .command-btn {
+      background: linear-gradient(135deg, var(--accent), #14b8a6);
+      box-shadow: 0 18px 48px var(--accent-soft);
+      transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
+    }
+
+    .command-btn:hover {
+      filter: brightness(1.08);
+      box-shadow: 0 24px 58px var(--accent-strong);
+      animation: hoverPulse 1.15s ease-in-out infinite;
+    }
+
+    .option-btn {
+      min-height: 76px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      background: rgba(15, 23, 42, 0.70);
+      transition: transform 170ms ease, box-shadow 170ms ease, background 170ms ease, border-color 170ms ease;
+    }
+
+    .option-btn.locked {
+      cursor: default;
+      pointer-events: none;
+    }
+
+    .option-btn.correct {
+      border-color: rgba(16, 185, 129, 0.9);
+      background: rgb(34, 197, 94);
+      color: #052e16;
+      animation: correctBounce 520ms ease;
+      box-shadow: 0 18px 40px rgba(34, 197, 94, 0.28);
+    }
+
+    .option-btn.wrong {
+      border-color: rgba(244, 63, 94, 0.92);
+      background: rgb(239, 68, 68);
+      color: white;
+      animation: wrongShake 460ms ease;
+      box-shadow: 0 18px 40px rgba(239, 68, 68, 0.24);
+    }
+
+    .question-card {
+      animation: questionIn 440ms cubic-bezier(.2, .8, .2, 1);
+    }
+
+    .question-card.slide-away {
+      animation: questionOut 340ms ease forwards;
+    }
+
+    .badge-shine {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .badge-shine::after {
+      content: "";
+      position: absolute;
+      inset: -40% auto -40% -35%;
+      width: 28%;
+      transform: rotate(18deg);
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.36), transparent);
+      animation: shine 3s ease-in-out infinite;
+    }
+
+    .accuracy-ring {
+      --score: 0;
+      background:
+        radial-gradient(circle closest-side, #111c31 77%, transparent 79% 100%),
+        conic-gradient(var(--accent) calc(var(--score) * 1%), rgba(30, 41, 59, 0.95) 0);
+    }
+
+    @keyframes hoverPulse {
+      0%, 100% { transform: translateY(-2px) scale(1.01); }
+      50% { transform: translateY(-4px) scale(1.025); }
+    }
+
+    @keyframes correctBounce {
+      0%, 100% { transform: scale(1); }
+      35% { transform: scale(1.045); }
+      65% { transform: scale(0.99); }
+    }
+
+    @keyframes wrongShake {
+      0%, 100% { transform: translateX(0); }
+      18% { transform: translateX(-8px); }
+      36% { transform: translateX(8px); }
+      54% { transform: translateX(-5px); }
+      72% { transform: translateX(5px); }
+    }
+
+    @keyframes questionIn {
+      from { opacity: 0; transform: translateX(34px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    @keyframes questionOut {
+      from { opacity: 1; transform: translateX(0); }
+      to { opacity: 0; transform: translateX(-36px); }
+    }
+
+    @keyframes shine {
+      0%, 45% { left: -35%; }
+      100% { left: 135%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 1ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell overflow-hidden">
+    <div class="grid-glow absolute inset-0"></div>
+    <div class="absolute inset-x-0 top-0 h-1 bg-slate-900/60">
+      <div id="globalProgress" class="h-full w-0 bg-gradient-to-r from-indigo-500 via-emerald-400 to-rose-400 transition-all duration-500 ease-out"></div>
+    </div>
+
+    <section id="welcomeScene" class="scene active">
+      <div class="mx-auto flex min-h-screen w-full max-w-6xl items-center px-5 py-12 sm:px-8">
+        <div class="w-full">
+          <div class="mb-8 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 text-slate-300">
+              <span class="grid h-10 w-10 place-items-center rounded-lg border border-slate-600/50 bg-slate-900/70 text-indigo-300 shadow-bloom">
+                <i class="fa-solid fa-language"></i>
+              </span>
+              <span class="text-sm font-semibold uppercase text-slate-300">Lexis Quiz</span>
+            </div>
+            <div class="hidden items-center gap-2 rounded-full border border-slate-600/40 bg-slate-900/55 px-4 py-2 text-sm text-slate-300 sm:flex">
+              <i class="fa-solid fa-bolt text-emerald-300"></i>
+              <span>10-word sprint</span>
+            </div>
+          </div>
+
+          <div class="grid items-center gap-8 lg:grid-cols-[1.05fr_.95fr]">
+            <div>
+              <p class="mb-4 text-sm font-semibold uppercase text-emerald-300">English vocabulary challenge</p>
+              <h1 class="max-w-4xl text-5xl font-black leading-[1.02] text-white sm:text-6xl lg:text-7xl">
+                Train sharper word recall in one focused round.
+              </h1>
+              <p class="mt-6 max-w-2xl text-lg leading-8 text-slate-300">
+                Choose a level, answer fast, and review the misses that matter.
+              </p>
+            </div>
+
+            <div class="glass-panel rounded-lg p-5 sm:p-7">
+              <div class="mb-6 flex items-center justify-between gap-4">
+                <div>
+                  <h2 class="text-2xl font-bold text-white">Difficulty</h2>
+                  <p id="difficultyHint" class="mt-1 text-sm text-slate-400">Everyday essentials with friendly pacing.</p>
+                </div>
+                <span id="difficultyIcon" class="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-xl text-indigo-200">
+                  <i class="fa-solid fa-seedling"></i>
+                </span>
+              </div>
+
+              <div id="difficultyButtons" class="grid gap-3">
+                <button type="button" class="difficulty-btn selected flex items-center justify-between rounded-lg px-4 py-4 text-left" data-difficulty="easy" data-icon="fa-seedling">
+                  <span>
+                    <span class="block font-bold">Beginner</span>
+                    <span class="block text-sm opacity-80">Core words and daily definitions</span>
+                  </span>
+                  <i class="fa-solid fa-check text-lg"></i>
+                </button>
+                <button type="button" class="difficulty-btn flex items-center justify-between rounded-lg px-4 py-4 text-left" data-difficulty="medium" data-icon="fa-arrow-trend-up">
+                  <span>
+                    <span class="block font-bold">Intermediate</span>
+                    <span class="block text-sm opacity-80">Sharper nuance and usage</span>
+                  </span>
+                  <i class="fa-solid fa-arrow-trend-up text-lg"></i>
+                </button>
+                <button type="button" class="difficulty-btn flex items-center justify-between rounded-lg px-4 py-4 text-left" data-difficulty="hard" data-icon="fa-gem">
+                  <span>
+                    <span class="block font-bold">Advanced</span>
+                    <span class="block text-sm opacity-80">Academic and expressive vocabulary</span>
+                  </span>
+                  <i class="fa-solid fa-gem text-lg"></i>
+                </button>
+              </div>
+
+              <button id="startButton" type="button" class="command-btn mt-7 flex w-full items-center justify-center gap-3 rounded-lg px-5 py-4 text-base font-extrabold text-white">
+                <i class="fa-solid fa-play"></i>
+                <span>Start Quiz</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="quizScene" class="scene enter-right">
+      <div class="mx-auto flex min-h-screen w-full max-w-5xl flex-col px-5 py-8 sm:px-8">
+        <header class="flex flex-wrap items-center justify-between gap-4 pb-6">
+          <div>
+            <p id="roundLabel" class="text-sm font-semibold uppercase text-emerald-300">Question 1/10</p>
+            <h2 class="mt-1 text-2xl font-extrabold text-white sm:text-3xl">Vocabulary Sprint</h2>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="rounded-lg border border-slate-600/40 bg-slate-900/70 px-4 py-3 text-sm text-slate-300">
+              <i class="fa-solid fa-fire-flame-curved mr-2 text-rose-300"></i>
+              <span>Streak</span>
+              <span id="streakCount" class="ml-2 font-black text-white">0</span>
+            </div>
+            <div class="rounded-lg border border-slate-600/40 bg-slate-900/70 px-4 py-3 text-sm text-slate-300">
+              <i class="fa-solid fa-star mr-2 text-emerald-300"></i>
+              <span id="scoreCount" class="font-black text-white">0</span>
+            </div>
+          </div>
+        </header>
+
+        <div class="h-2 overflow-hidden rounded-full bg-slate-800">
+          <div id="quizProgress" class="h-full w-0 rounded-full bg-gradient-to-r from-indigo-500 via-emerald-400 to-rose-400 transition-all duration-500 ease-out"></div>
+        </div>
+
+        <div class="grid flex-1 place-items-center py-8">
+          <div id="questionCard" class="question-card glass-panel w-full rounded-lg p-5 sm:p-8">
+            <div class="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p class="mb-3 text-sm font-semibold uppercase text-slate-400">Select the correct meaning</p>
+                <h1 id="wordText" class="break-words text-5xl font-black text-white sm:text-7xl">Word</h1>
+                <p id="phoneticText" class="mt-3 text-xl font-semibold text-indigo-200">/placeholder/</p>
+              </div>
+              <div class="rounded-lg border border-slate-600/40 bg-slate-950/40 px-4 py-3 text-sm text-slate-300">
+                <i class="fa-solid fa-layer-group mr-2 text-emerald-300"></i>
+                <span id="difficultyTag">Beginner</span>
+              </div>
+            </div>
+
+            <div id="choicesGrid" class="grid gap-3 sm:grid-cols-2"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="resultsScene" class="scene enter-right">
+      <div class="mx-auto flex min-h-screen w-full max-w-6xl items-center px-5 py-10 sm:px-8">
+        <div class="grid w-full gap-6 lg:grid-cols-[.78fr_1.22fr]">
+          <div class="glass-panel rounded-lg p-6 sm:p-8">
+            <p class="mb-3 text-sm font-semibold uppercase text-emerald-300">Round complete</p>
+            <h2 id="badgeTitle" class="text-4xl font-black leading-tight text-white sm:text-5xl">Lexis Master</h2>
+            <p id="badgeCopy" class="mt-4 leading-7 text-slate-300">A composed finish with excellent recall.</p>
+
+            <div class="my-8 grid place-items-center">
+              <div id="accuracyRing" class="accuracy-ring grid h-44 w-44 place-items-center rounded-full transition-all duration-700 ease-out">
+                <div class="text-center">
+                  <div id="accuracyValue" class="text-5xl font-black text-white">0%</div>
+                  <div id="scoreValue" class="mt-1 text-sm font-semibold text-slate-400">0/10</div>
+                </div>
+              </div>
+            </div>
+
+            <button id="playAgainButton" type="button" class="command-btn flex w-full items-center justify-center gap-3 rounded-lg px-5 py-4 text-base font-extrabold text-white">
+              <i class="fa-solid fa-rotate-right"></i>
+              <span>Play Again</span>
+            </button>
+          </div>
+
+          <div class="glass-panel rounded-lg p-5 sm:p-7">
+            <div class="mb-5 flex items-center justify-between gap-4">
+              <div>
+                <h3 class="text-2xl font-extrabold text-white">Review</h3>
+                <p id="reviewCount" class="mt-1 text-sm text-slate-400">Incorrect words only</p>
+              </div>
+              <span class="grid h-11 w-11 place-items-center rounded-lg bg-rose-500/15 text-rose-200">
+                <i class="fa-solid fa-magnifying-glass-chart"></i>
+              </span>
+            </div>
+            <div id="reviewList" class="max-h-[58vh] space-y-3 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const vocabulary = {
+      easy: [
+        { word: "Bright", phonetic: "/brait/", choices: ["明亮的", "沉重的", "安靜的", "遙遠的"], answer: "明亮的", difficulty: "easy" },
+        { word: "Brave", phonetic: "/breiv/", choices: ["勇敢的", "緩慢的", "飢餓的", "乾燥的"], answer: "勇敢的", difficulty: "easy" },
+        { word: "Calm", phonetic: "/kaam/", choices: ["平靜的", "狹窄的", "昂貴的", "粗糙的"], answer: "平靜的", difficulty: "easy" },
+        { word: "Simple", phonetic: "/sim-puhl/", choices: ["簡單的", "危險的", "吵鬧的", "陌生的"], answer: "簡單的", difficulty: "easy" },
+        { word: "Gather", phonetic: "/gath-er/", choices: ["聚集", "忘記", "修理", "懷疑"], answer: "聚集", difficulty: "easy" },
+        { word: "Journey", phonetic: "/jur-nee/", choices: ["旅程", "規則", "價格", "聲音"], answer: "旅程", difficulty: "easy" },
+        { word: "Honest", phonetic: "/on-ist/", choices: ["誠實的", "懶惰的", "尖銳的", "空的"], answer: "誠實的", difficulty: "easy" },
+        { word: "Improve", phonetic: "/im-proov/", choices: ["改善", "打破", "隱藏", "借用"], answer: "改善", difficulty: "easy" },
+        { word: "Quiet", phonetic: "/kwai-uht/", choices: ["安靜的", "新鮮的", "嚴格的", "明顯的"], answer: "安靜的", difficulty: "easy" },
+        { word: "Helpful", phonetic: "/help-fuhl/", choices: ["有幫助的", "潮濕的", "圓形的", "年輕的"], answer: "有幫助的", difficulty: "easy" },
+        { word: "Careful", phonetic: "/kair-fuhl/", choices: ["小心的", "厚重的", "模糊的", "孤單的"], answer: "小心的", difficulty: "easy" },
+        { word: "Arrive", phonetic: "/uh-raiv/", choices: ["抵達", "選擇", "漂浮", "保護"], answer: "抵達", difficulty: "easy" }
+      ],
+      medium: [
+        { word: "Reliable", phonetic: "/ri-lai-uh-buhl/", choices: ["可靠的", "短暫的", "傲慢的", "空洞的"], answer: "可靠的", difficulty: "medium" },
+        { word: "Curious", phonetic: "/kyoor-ee-uhs/", choices: ["好奇的", "疲倦的", "貧窮的", "稀有的"], answer: "好奇的", difficulty: "medium" },
+        { word: "Expand", phonetic: "/ik-spand/", choices: ["擴展", "延遲", "命令", "否認"], answer: "擴展", difficulty: "medium" },
+        { word: "Precise", phonetic: "/pri-sais/", choices: ["精確的", "沉悶的", "濕滑的", "短暫的"], answer: "精確的", difficulty: "medium" },
+        { word: "Pursue", phonetic: "/per-soo/", choices: ["追求", "折疊", "測量", "原諒"], answer: "追求", difficulty: "medium" },
+        { word: "Contrast", phonetic: "/kon-trast/", choices: ["對比", "收入", "港口", "習慣"], answer: "對比", difficulty: "medium" },
+        { word: "Frequent", phonetic: "/free-kwuhnt/", choices: ["頻繁的", "透明的", "柔軟的", "古老的"], answer: "頻繁的", difficulty: "medium" },
+        { word: "Essential", phonetic: "/uh-sen-shuhl/", choices: ["必要的", "裝飾的", "脆弱的", "遙遠的"], answer: "必要的", difficulty: "medium" },
+        { word: "Efficient", phonetic: "/ih-fish-uhnt/", choices: ["有效率的", "尷尬的", "仁慈的", "華麗的"], answer: "有效率的", difficulty: "medium" },
+        { word: "Approach", phonetic: "/uh-prohch/", choices: ["方法", "香氣", "裂縫", "邀請"], answer: "方法", difficulty: "medium" },
+        { word: "Reveal", phonetic: "/ri-veel/", choices: ["揭露", "壓縮", "遵守", "抱怨"], answer: "揭露", difficulty: "medium" },
+        { word: "Maintain", phonetic: "/main-tain/", choices: ["維持", "逃避", "裝飾", "模仿"], answer: "維持", difficulty: "medium" }
+      ],
+      hard: [
+        { word: "Meticulous", phonetic: "/muh-tik-yuh-luhs/", choices: ["粗心的", "一絲不苟的", "狂熱的", "神秘的"], answer: "一絲不苟的", difficulty: "hard" },
+        { word: "Ambiguous", phonetic: "/am-big-yoo-uhs/", choices: ["模稜兩可的", "堅不可摧的", "仁慈的", "吵雜的"], answer: "模稜兩可的", difficulty: "hard" },
+        { word: "Resilient", phonetic: "/ri-zil-yuhnt/", choices: ["有韌性的", "短暫的", "冷漠的", "華而不實的"], answer: "有韌性的", difficulty: "hard" },
+        { word: "Pragmatic", phonetic: "/prag-mat-ik/", choices: ["務實的", "懷舊的", "魯莽的", "虛構的"], answer: "務實的", difficulty: "hard" },
+        { word: "Candid", phonetic: "/kan-did/", choices: ["坦率的", "易碎的", "隱密的", "笨拙的"], answer: "坦率的", difficulty: "hard" },
+        { word: "Inevitable", phonetic: "/in-ev-i-tuh-buhl/", choices: ["不可避免的", "可疑的", "微不足道的", "奢華的"], answer: "不可避免的", difficulty: "hard" },
+        { word: "Nuance", phonetic: "/noo-ahns/", choices: ["細微差別", "嚴厲批評", "公開儀式", "突然中斷"], answer: "細微差別", difficulty: "hard" },
+        { word: "Scrutinize", phonetic: "/skroo-tuh-naiz/", choices: ["仔細檢查", "迅速逃離", "隨意挑選", "故意延後"], answer: "仔細檢查", difficulty: "hard" },
+        { word: "Eloquent", phonetic: "/el-uh-kwuhnt/", choices: ["雄辯的", "含糊的", "粗暴的", "稀少的"], answer: "雄辯的", difficulty: "hard" },
+        { word: "Obsolete", phonetic: "/ob-suh-leet/", choices: ["過時的", "顯著的", "寬容的", "堅定的"], answer: "過時的", difficulty: "hard" },
+        { word: "Diligent", phonetic: "/dil-i-juhnt/", choices: ["勤勉的", "短促的", "荒謬的", "多餘的"], answer: "勤勉的", difficulty: "hard" },
+        { word: "Lucid", phonetic: "/loo-sid/", choices: ["清楚的", "敵對的", "奢侈的", "反覆的"], answer: "清楚的", difficulty: "hard" }
+      ]
+    };
+
+    const difficultyMeta = {
+      easy: {
+        label: "Beginner",
+        hint: "Everyday essentials with friendly pacing.",
+        icon: "fa-seedling",
+        accent: "#6366f1",
+        soft: "rgba(99, 102, 241, 0.18)",
+        strong: "rgba(99, 102, 241, 0.42)"
+      },
+      medium: {
+        label: "Intermediate",
+        hint: "Sharper nuance and usage.",
+        icon: "fa-arrow-trend-up",
+        accent: "#10b981",
+        soft: "rgba(16, 185, 129, 0.18)",
+        strong: "rgba(16, 185, 129, 0.40)"
+      },
+      hard: {
+        label: "Advanced",
+        hint: "Academic and expressive vocabulary.",
+        icon: "fa-gem",
+        accent: "#f43f5e",
+        soft: "rgba(244, 63, 94, 0.16)",
+        strong: "rgba(244, 63, 94, 0.38)"
+      }
+    };
+
+    const state = {
+      scene: "welcome",
+      difficulty: "easy",
+      questions: [],
+      currentIndex: 0,
+      score: 0,
+      streak: 0,
+      locked: false,
+      incorrect: []
+    };
+
+    const scenes = {
+      welcome: document.getElementById("welcomeScene"),
+      quiz: document.getElementById("quizScene"),
+      results: document.getElementById("resultsScene")
+    };
+
+    const els = {
+      globalProgress: document.getElementById("globalProgress"),
+      difficultyButtons: document.getElementById("difficultyButtons"),
+      difficultyHint: document.getElementById("difficultyHint"),
+      difficultyIcon: document.getElementById("difficultyIcon"),
+      startButton: document.getElementById("startButton"),
+      roundLabel: document.getElementById("roundLabel"),
+      quizProgress: document.getElementById("quizProgress"),
+      streakCount: document.getElementById("streakCount"),
+      scoreCount: document.getElementById("scoreCount"),
+      questionCard: document.getElementById("questionCard"),
+      wordText: document.getElementById("wordText"),
+      phoneticText: document.getElementById("phoneticText"),
+      difficultyTag: document.getElementById("difficultyTag"),
+      choicesGrid: document.getElementById("choicesGrid"),
+      badgeTitle: document.getElementById("badgeTitle"),
+      badgeCopy: document.getElementById("badgeCopy"),
+      accuracyRing: document.getElementById("accuracyRing"),
+      accuracyValue: document.getElementById("accuracyValue"),
+      scoreValue: document.getElementById("scoreValue"),
+      reviewCount: document.getElementById("reviewCount"),
+      reviewList: document.getElementById("reviewList"),
+      playAgainButton: document.getElementById("playAgainButton")
+    };
+
+    function shuffle(items) {
+      return [...items].sort(() => Math.random() - 0.5);
+    }
+
+    function setAccent(difficulty) {
+      const meta = difficultyMeta[difficulty];
+      document.documentElement.style.setProperty("--accent", meta.accent);
+      document.documentElement.style.setProperty("--accent-soft", meta.soft);
+      document.documentElement.style.setProperty("--accent-strong", meta.strong);
+    }
+
+    function setScene(nextScene) {
+      const currentScene = scenes[state.scene];
+      const next = scenes[nextScene];
+
+      Object.values(scenes).forEach(scene => {
+        scene.classList.remove("active", "exit-left");
+        if (scene !== currentScene) {
+          scene.classList.add("enter-right");
+        }
+      });
+
+      if (currentScene && currentScene !== next) {
+        currentScene.classList.add("exit-left");
+      }
+
+      next.classList.remove("enter-right", "exit-left");
+      requestAnimationFrame(() => next.classList.add("active"));
+      state.scene = nextScene;
+    }
+
+    function selectDifficulty(difficulty) {
+      state.difficulty = difficulty;
+      const meta = difficultyMeta[difficulty];
+      setAccent(difficulty);
+      els.difficultyHint.textContent = meta.hint;
+      els.difficultyIcon.innerHTML = `<i class="fa-solid ${meta.icon}"></i>`;
+
+      [...els.difficultyButtons.children].forEach(button => {
+        const isSelected = button.dataset.difficulty === difficulty;
+        button.classList.toggle("selected", isSelected);
+        const icon = button.querySelector("i");
+        icon.className = `fa-solid ${isSelected ? "fa-check" : button.dataset.icon} text-lg`;
+      });
+    }
+
+    function resetRound() {
+      state.questions = shuffle(vocabulary[state.difficulty]).slice(0, 10);
+      state.currentIndex = 0;
+      state.score = 0;
+      state.streak = 0;
+      state.locked = false;
+      state.incorrect = [];
+      updateCounters();
+      renderQuestion();
+    }
+
+    function updateCounters() {
+      const answered = state.currentIndex;
+      const progress = state.questions.length ? (answered / state.questions.length) * 100 : 0;
+      els.globalProgress.style.width = `${progress}%`;
+      els.quizProgress.style.width = `${progress}%`;
+      els.roundLabel.textContent = `Question ${Math.min(state.currentIndex + 1, 10)}/10`;
+      els.streakCount.textContent = state.streak;
+      els.scoreCount.textContent = state.score;
+    }
+
+    function renderQuestion() {
+      const question = state.questions[state.currentIndex];
+      const meta = difficultyMeta[state.difficulty];
+      state.locked = false;
+
+      els.questionCard.classList.remove("slide-away");
+      els.questionCard.style.animation = "none";
+      void els.questionCard.offsetWidth;
+      els.questionCard.style.animation = "";
+
+      els.wordText.textContent = question.word;
+      els.phoneticText.textContent = question.phonetic || "/placeholder/";
+      els.difficultyTag.textContent = meta.label;
+      els.choicesGrid.innerHTML = "";
+      updateCounters();
+
+      question.choices.forEach((choice, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "option-btn flex items-center gap-4 rounded-lg px-4 py-4 text-left font-bold text-slate-100";
+        button.dataset.choice = choice;
+        button.innerHTML = `
+          <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-800/80 text-sm text-slate-300">${String.fromCharCode(65 + index)}</span>
+          <span class="min-w-0 break-words">${choice}</span>
+        `;
+        button.addEventListener("click", () => handleAnswer(choice, button));
+        els.choicesGrid.appendChild(button);
+      });
+    }
+
+    function handleAnswer(choice, selectedButton) {
+      if (state.locked) return;
+      state.locked = true;
+
+      const question = state.questions[state.currentIndex];
+      const isCorrect = choice === question.answer;
+      const optionButtons = [...els.choicesGrid.querySelectorAll("button")];
+
+      optionButtons.forEach(button => button.classList.add("locked"));
+      selectedButton.classList.add(isCorrect ? "correct" : "wrong");
+
+      if (isCorrect) {
+        state.score += 1;
+        state.streak += 1;
+      } else {
+        state.streak = 0;
+        state.incorrect.push({
+          word: question.word,
+          selected: choice,
+          answer: question.answer
+        });
+
+        const correctButton = optionButtons.find(button => button.dataset.choice === question.answer);
+        if (correctButton) correctButton.classList.add("correct");
+      }
+
+      els.streakCount.textContent = state.streak;
+      els.scoreCount.textContent = state.score;
+      setTimeout(nextQuestion, 1200);
+    }
+
+    function nextQuestion() {
+      state.currentIndex += 1;
+      els.globalProgress.style.width = `${(state.currentIndex / 10) * 100}%`;
+      els.quizProgress.style.width = `${(state.currentIndex / 10) * 100}%`;
+      els.questionCard.classList.add("slide-away");
+
+      setTimeout(() => {
+        if (state.currentIndex >= 10) {
+          renderResults();
+          setScene("results");
+        } else {
+          renderQuestion();
+        }
+      }, 330);
+    }
+
+    function getBadge(score) {
+      if (score === 10) return ["Lexis Master", "Flawless recall. That was crisp."];
+      if (score >= 8) return ["Word Strategist", "Strong command with only a few slips."];
+      if (score >= 5) return ["Vocabulary Builder", "A solid base with clear review targets."];
+      return ["Keep Practicing!", "The review list is your next best training map."];
+    }
+
+    function animateAccuracy(score) {
+      const target = score * 10;
+      let current = 0;
+      els.accuracyRing.style.setProperty("--score", 0);
+      els.accuracyValue.textContent = "0%";
+
+      const tick = () => {
+        current = Math.min(target, current + Math.max(1, Math.ceil(target / 24)));
+        els.accuracyRing.style.setProperty("--score", current);
+        els.accuracyValue.textContent = `${current}%`;
+        if (current < target) requestAnimationFrame(tick);
+      };
+
+      requestAnimationFrame(tick);
+    }
+
+    function renderResults() {
+      const [title, copy] = getBadge(state.score);
+      els.badgeTitle.textContent = title;
+      els.badgeCopy.textContent = copy;
+      els.scoreValue.textContent = `${state.score}/10`;
+      els.reviewCount.textContent = state.incorrect.length
+        ? `${state.incorrect.length} incorrect ${state.incorrect.length === 1 ? "word" : "words"}`
+        : "No incorrect words";
+
+      els.reviewList.innerHTML = "";
+      if (!state.incorrect.length) {
+        const perfect = document.createElement("div");
+        perfect.className = "badge-shine rounded-lg border border-emerald-400/30 bg-emerald-400/10 p-5 text-emerald-100";
+        perfect.innerHTML = `
+          <div class="flex items-center gap-3">
+            <i class="fa-solid fa-circle-check text-2xl"></i>
+            <div>
+              <p class="font-extrabold">Clean round</p>
+              <p class="mt-1 text-sm text-emerald-100/80">Nothing to review this time.</p>
+            </div>
+          </div>
+        `;
+        els.reviewList.appendChild(perfect);
+      } else {
+        state.incorrect.forEach(item => {
+          const row = document.createElement("article");
+          row.className = "rounded-lg border border-slate-600/40 bg-slate-950/42 p-4";
+          row.innerHTML = `
+            <h4 class="mb-3 text-xl font-black text-white">${item.word}</h4>
+            <div class="grid gap-3 text-sm sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+              <div class="rounded-lg bg-rose-500/12 px-3 py-2 text-rose-100">
+                <span class="block text-xs font-semibold uppercase text-rose-200/80">Your answer</span>
+                <span class="font-bold">${item.selected}</span>
+              </div>
+              <i class="fa-solid fa-arrow-right text-center text-slate-500"></i>
+              <div class="rounded-lg bg-emerald-500/12 px-3 py-2 text-emerald-100">
+                <span class="block text-xs font-semibold uppercase text-emerald-200/80">Correct answer</span>
+                <span class="font-bold">${item.answer}</span>
+              </div>
+            </div>
+          `;
+          els.reviewList.appendChild(row);
+        });
+      }
+
+      setTimeout(() => animateAccuracy(state.score), 260);
+    }
+
+    function playAgain() {
+      state.questions = [];
+      state.currentIndex = 0;
+      state.score = 0;
+      state.streak = 0;
+      state.locked = false;
+      state.incorrect = [];
+      els.globalProgress.style.width = "0%";
+      els.quizProgress.style.width = "0%";
+      setScene("welcome");
+    }
+
+    els.difficultyButtons.addEventListener("click", event => {
+      const button = event.target.closest("[data-difficulty]");
+      if (!button) return;
+      selectDifficulty(button.dataset.difficulty);
+    });
+
+    els.startButton.addEventListener("click", () => {
+      resetRound();
+      setScene("quiz");
+    });
+
+    els.playAgainButton.addEventListener("click", playAgain);
+
+    selectDifficulty(state.difficulty);
+  </script>
+</body>
+</html>
