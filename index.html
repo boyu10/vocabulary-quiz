@@ -130,6 +130,67 @@
       transform: scale(1.045);
     }
 
+    .speed-control {
+      --speed-index: 1;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.68);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+    }
+
+    .speed-track {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-radius: .75rem;
+      background: rgba(2, 6, 23, 0.56);
+      padding: 4px;
+      overflow: hidden;
+    }
+
+    .speed-track::before {
+      content: "";
+      position: absolute;
+      z-index: 0;
+      inset: 4px auto 4px 4px;
+      width: calc((100% - 8px) / 3);
+      border-radius: .55rem;
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.95), rgba(20, 184, 166, 0.9));
+      box-shadow: 0 10px 28px rgba(244, 63, 94, 0.22), inset 0 1px 0 rgba(255,255,255,.22);
+      transform: translateX(calc(var(--speed-index) * 100%));
+      transition: transform 240ms cubic-bezier(.2, .8, .2, 1);
+    }
+
+    .speed-segment {
+      position: relative;
+      z-index: 1;
+      min-height: 42px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .45rem;
+      border-radius: .55rem;
+      color: #94a3b8;
+      font-size: .84rem;
+      font-weight: 800;
+      transition: color 180ms ease, transform 180ms ease;
+    }
+
+    .speed-segment:hover {
+      color: #e5edf8;
+    }
+
+    .speed-segment:active {
+      transform: scale(.98);
+    }
+
+    .speed-segment.selected {
+      color: white;
+    }
+
+    .speed-segment i {
+      font-size: .86rem;
+    }
+
     .command-btn {
       background: linear-gradient(135deg, var(--accent), #14b8a6);
       box-shadow: 0 18px 48px var(--accent-soft);
@@ -306,6 +367,27 @@
                 </div>
               </div>
 
+              <div class="speed-control mt-5 rounded-lg p-3">
+                <div class="mb-3 flex items-center justify-between gap-3">
+                  <span class="text-sm font-bold text-white">Transition Speed</span>
+                  <span id="menuSpeedHint" class="text-xs font-semibold uppercase text-emerald-300">Fast</span>
+                </div>
+                <div class="speed-track" data-speed-control="menu" role="group" aria-label="Transition Speed">
+                  <button type="button" class="speed-segment" data-speed="normal">
+                    <i class="fa-solid fa-moon"></i>
+                    <span>Normal</span>
+                  </button>
+                  <button type="button" class="speed-segment selected" data-speed="fast">
+                    <i class="fa-solid fa-circle-play"></i>
+                    <span>Fast</span>
+                  </button>
+                  <button type="button" class="speed-segment" data-speed="instant">
+                    <i class="fa-solid fa-bolt"></i>
+                    <span>Instant</span>
+                  </button>
+                </div>
+              </div>
+
               <button id="startButton" type="button" class="command-btn mt-7 flex w-full items-center justify-center gap-3 rounded-lg px-5 py-4 text-base font-extrabold text-white">
                 <i class="fa-solid fa-play"></i>
                 <span>Start Quiz</span>
@@ -332,6 +414,26 @@
             <div class="rounded-lg border border-slate-600/40 bg-slate-900/70 px-4 py-3 text-sm text-slate-300">
               <i class="fa-solid fa-star mr-2 text-emerald-300"></i>
               <span id="scoreCount" class="font-black text-white">0</span>
+            </div>
+            <div class="speed-control w-full rounded-lg p-2 sm:w-auto">
+              <div class="mb-2 flex items-center justify-between gap-3 px-1">
+                <span class="text-xs font-bold uppercase text-slate-400">Transition Speed</span>
+                <span id="quizSpeedHint" class="text-xs font-semibold uppercase text-emerald-300">Fast</span>
+              </div>
+              <div class="speed-track min-w-[250px]" data-speed-control="quiz" role="group" aria-label="Transition Speed">
+                <button type="button" class="speed-segment" data-speed="normal">
+                  <i class="fa-solid fa-moon"></i>
+                  <span>Normal</span>
+                </button>
+                <button type="button" class="speed-segment selected" data-speed="fast">
+                  <i class="fa-solid fa-circle-play"></i>
+                  <span>Fast</span>
+                </button>
+                <button type="button" class="speed-segment" data-speed="instant">
+                  <i class="fa-solid fa-bolt"></i>
+                  <span>Instant</span>
+                </button>
+              </div>
             </div>
           </div>
         </header>
@@ -522,9 +624,31 @@
       }
     };
 
+    const speedMeta = {
+      normal: {
+        label: "Normal",
+        index: 0,
+        answerDelay: 600,
+        transitionDelay: 200
+      },
+      fast: {
+        label: "Fast",
+        index: 1,
+        answerDelay: 450,
+        transitionDelay: 150
+      },
+      instant: {
+        label: "Instant",
+        index: 2,
+        answerDelay: 300,
+        transitionDelay: 80
+      }
+    };
+
     const state = {
       scene: "welcome",
       difficulty: "hard",
+      speed: "fast",
       questions: [],
       currentIndex: 0,
       score: 0,
@@ -541,6 +665,9 @@
 
     const els = {
       globalProgress: document.getElementById("globalProgress"),
+      speedControls: [...document.querySelectorAll("[data-speed-control]")],
+      menuSpeedHint: document.getElementById("menuSpeedHint"),
+      quizSpeedHint: document.getElementById("quizSpeedHint"),
       startButton: document.getElementById("startButton"),
       roundLabel: document.getElementById("roundLabel"),
       quizProgress: document.getElementById("quizProgress"),
@@ -625,6 +752,21 @@
       next.classList.remove("enter-right", "exit-left");
       requestAnimationFrame(() => next.classList.add("active"));
       state.scene = nextScene;
+    }
+
+    function selectSpeed(speed) {
+      const meta = speedMeta[speed] || speedMeta.fast;
+      state.speed = speedMeta[speed] ? speed : "fast";
+
+      els.speedControls.forEach(control => {
+        control.style.setProperty("--speed-index", meta.index);
+        [...control.querySelectorAll("[data-speed]")].forEach(button => {
+          button.classList.toggle("selected", button.dataset.speed === state.speed);
+        });
+      });
+
+      els.menuSpeedHint.textContent = meta.label;
+      els.quizSpeedHint.textContent = meta.label;
     }
 
     function resetRound() {
@@ -714,10 +856,11 @@
 
       els.streakCount.textContent = state.streak;
       els.scoreCount.textContent = state.score;
-      answerTimer = setTimeout(nextQuestion, 1200);
+      const timing = speedMeta[state.speed];
+      answerTimer = setTimeout(() => nextQuestion(timing), timing.answerDelay);
     }
 
-    function nextQuestion() {
+    function nextQuestion(timing = speedMeta[state.speed]) {
       answerTimer = null;
       if (state.scene !== "quiz") return;
 
@@ -737,7 +880,7 @@
         } else {
           renderQuestion();
         }
-      }, 330);
+      }, timing.transitionDelay);
     }
 
     function getBadge(score) {
@@ -837,6 +980,14 @@
       setScene("quiz");
     });
 
+    els.speedControls.forEach(control => {
+      control.addEventListener("click", event => {
+        const button = event.target.closest("[data-speed]");
+        if (!button) return;
+        selectSpeed(button.dataset.speed);
+      });
+    });
+
     els.playAgainButton.addEventListener("click", playAgain);
 
     window.addEventListener("popstate", event => {
@@ -852,6 +1003,7 @@
     });
 
     setAccent(state.difficulty);
+    selectSpeed(state.speed);
     writeHistory("welcome", "replace");
   </script>
 </body>
