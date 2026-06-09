@@ -191,6 +191,52 @@
       font-size: .86rem;
     }
 
+    .length-control {
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.68);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+    }
+
+    .length-slider {
+      width: 100%;
+      height: 32px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .length-slider::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), #14b8a6);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+    }
+
+    .length-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 22px;
+      height: 22px;
+      margin-top: -7px;
+      border-radius: 999px;
+      border: 3px solid #f8fafc;
+      background: var(--accent);
+      box-shadow: 0 10px 24px rgba(244, 63, 94, 0.35);
+    }
+
+    .length-slider::-moz-range-track {
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), #14b8a6);
+    }
+
+    .length-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      border: 3px solid #f8fafc;
+      background: var(--accent);
+      box-shadow: 0 10px 24px rgba(244, 63, 94, 0.35);
+    }
+
     .command-btn {
       background: linear-gradient(135deg, var(--accent), #14b8a6);
       box-shadow: 0 18px 48px var(--accent-soft);
@@ -326,7 +372,7 @@
             </div>
             <div class="hidden items-center gap-2 rounded-full border border-slate-600/40 bg-slate-900/55 px-4 py-2 text-sm text-slate-300 sm:flex">
               <i class="fa-solid fa-bolt text-emerald-300"></i>
-              <span>10-word sprint</span>
+              <span id="sprintCountLabel">10-word sprint</span>
             </div>
           </div>
 
@@ -364,6 +410,19 @@
                   <span class="rounded-lg bg-slate-950/45 px-2 py-2">Verbs</span>
                   <span class="rounded-lg bg-slate-950/45 px-2 py-2">Adjectives</span>
                   <span class="rounded-lg bg-slate-950/45 px-2 py-2">Nouns</span>
+                </div>
+              </div>
+
+              <div class="length-control mt-5 rounded-lg p-3">
+                <div class="mb-3 flex items-center justify-between gap-3">
+                  <span class="text-sm font-bold text-white">Quiz Length</span>
+                  <span id="questionCountLabel" class="text-xs font-semibold uppercase text-emerald-300">10 words</span>
+                </div>
+                <input id="questionCountSlider" class="length-slider" type="range" min="5" max="50" step="5" value="10" aria-label="Quiz Length" />
+                <div class="mt-1 flex justify-between text-xs font-bold text-slate-500">
+                  <span>5</span>
+                  <span>25</span>
+                  <span>50</span>
                 </div>
               </div>
 
@@ -649,6 +708,7 @@
       scene: "welcome",
       difficulty: "hard",
       speed: "fast",
+      questionCount: 10,
       questions: [],
       currentIndex: 0,
       score: 0,
@@ -668,6 +728,9 @@
       speedControls: [...document.querySelectorAll("[data-speed-control]")],
       menuSpeedHint: document.getElementById("menuSpeedHint"),
       quizSpeedHint: document.getElementById("quizSpeedHint"),
+      questionCountSlider: document.getElementById("questionCountSlider"),
+      questionCountLabel: document.getElementById("questionCountLabel"),
+      sprintCountLabel: document.getElementById("sprintCountLabel"),
       startButton: document.getElementById("startButton"),
       roundLabel: document.getElementById("roundLabel"),
       quizProgress: document.getElementById("quizProgress"),
@@ -769,10 +832,26 @@
       els.quizSpeedHint.textContent = meta.label;
     }
 
+    function selectQuestionCount(count) {
+      const pool = vocabulary[state.difficulty];
+      const min = Number(els.questionCountSlider.min);
+      const max = Math.min(Number(els.questionCountSlider.max), pool.length);
+      const step = Number(els.questionCountSlider.step);
+      const parsed = Number(count);
+      const stepped = Math.round(parsed / step) * step;
+      const nextCount = Math.max(min, Math.min(max, stepped));
+
+      state.questionCount = nextCount;
+      els.questionCountSlider.value = nextCount;
+      els.questionCountLabel.textContent = `${nextCount} words`;
+      els.sprintCountLabel.textContent = `${nextCount}-word sprint`;
+    }
+
     function resetRound() {
       clearPendingTimers();
       const pool = vocabulary[state.difficulty];
-      state.questions = shuffle(pool).slice(0, 10).map(question => prepareQuestion(question, pool));
+      const questionCount = Math.min(state.questionCount, pool.length);
+      state.questions = shuffle(pool).slice(0, questionCount).map(question => prepareQuestion(question, pool));
       state.currentIndex = 0;
       state.score = 0;
       state.streak = 0;
@@ -787,7 +866,7 @@
       const progress = state.questions.length ? (answered / state.questions.length) * 100 : 0;
       els.globalProgress.style.width = `${progress}%`;
       els.quizProgress.style.width = `${progress}%`;
-      els.roundLabel.textContent = `Question ${Math.min(state.currentIndex + 1, 10)}/10`;
+      els.roundLabel.textContent = `Question ${Math.min(state.currentIndex + 1, state.questions.length)}/${state.questions.length}`;
       els.streakCount.textContent = state.streak;
       els.scoreCount.textContent = state.score;
     }
@@ -873,7 +952,7 @@
         transitionTimer = null;
         if (state.scene !== "quiz") return;
 
-        if (state.currentIndex >= 10) {
+        if (state.currentIndex >= state.questions.length) {
           renderResults();
           writeHistory("results", "replace");
           setScene("results");
@@ -890,8 +969,8 @@
       return ["Keep Practicing!", "The review list is your next best training map."];
     }
 
-    function animateAccuracy(score) {
-      const target = score * 10;
+    function animateAccuracy(score, total) {
+      const target = total ? Math.round((score / total) * 100) : 0;
       let current = 0;
       els.accuracyRing.style.setProperty("--score", 0);
       els.accuracyValue.textContent = "0%";
@@ -907,10 +986,11 @@
     }
 
     function renderResults() {
+      const total = state.questions.length || state.questionCount;
       const [title, copy] = getBadge(state.score);
       els.badgeTitle.textContent = title;
       els.badgeCopy.textContent = copy;
-      els.scoreValue.textContent = `${state.score}/10`;
+      els.scoreValue.textContent = `${state.score}/${total}`;
       els.reviewCount.textContent = state.incorrect.length
         ? `${state.incorrect.length} incorrect ${state.incorrect.length === 1 ? "word" : "words"}`
         : "No incorrect words";
@@ -951,7 +1031,7 @@
         });
       }
 
-      setTimeout(() => animateAccuracy(state.score), 260);
+      setTimeout(() => animateAccuracy(state.score, total), 260);
     }
 
     function resetToMenu() {
@@ -988,6 +1068,10 @@
       });
     });
 
+    els.questionCountSlider.addEventListener("input", event => {
+      selectQuestionCount(event.target.value);
+    });
+
     els.playAgainButton.addEventListener("click", playAgain);
 
     window.addEventListener("popstate", event => {
@@ -1004,6 +1088,7 @@
 
     setAccent(state.difficulty);
     selectSpeed(state.speed);
+    selectQuestionCount(state.questionCount);
     writeHistory("welcome", "replace");
   </script>
 </body>
