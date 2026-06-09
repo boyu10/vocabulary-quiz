@@ -276,43 +276,34 @@
                 Train sharper word recall in one focused round.
               </h1>
               <p class="mt-6 max-w-2xl text-lg leading-8 text-slate-300">
-                Choose a level, answer fast, and review the misses that matter.
+                Practice the Advanced PDF word bank, answer fast, and review the misses that matter.
               </p>
             </div>
 
             <div class="glass-panel rounded-lg p-5 sm:p-7">
               <div class="mb-6 flex items-center justify-between gap-4">
                 <div>
-                  <h2 class="text-2xl font-bold text-white">Difficulty</h2>
-                  <p id="difficultyHint" class="mt-1 text-sm text-slate-400">Everyday essentials with friendly pacing.</p>
+                  <h2 class="text-2xl font-bold text-white">Advanced Vocabulary</h2>
+                  <p id="difficultyHint" class="mt-1 text-sm text-slate-400">PDF-sourced academic and expressive words.</p>
                 </div>
-                <span id="difficultyIcon" class="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-xl text-indigo-200">
-                  <i class="fa-solid fa-seedling"></i>
+                <span id="difficultyIcon" class="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-rose-500/15 text-xl text-rose-200">
+                  <i class="fa-solid fa-gem"></i>
                 </span>
               </div>
 
-              <div id="difficultyButtons" class="grid gap-3">
-                <button type="button" class="difficulty-btn selected flex items-center justify-between rounded-lg px-4 py-4 text-left" data-difficulty="easy" data-icon="fa-seedling">
-                  <span>
-                    <span class="block font-bold">Beginner</span>
-                    <span class="block text-sm opacity-80">Core words and daily definitions</span>
-                  </span>
-                  <i class="fa-solid fa-check text-lg"></i>
-                </button>
-                <button type="button" class="difficulty-btn flex items-center justify-between rounded-lg px-4 py-4 text-left" data-difficulty="medium" data-icon="fa-arrow-trend-up">
-                  <span>
-                    <span class="block font-bold">Intermediate</span>
-                    <span class="block text-sm opacity-80">Sharper nuance and usage</span>
-                  </span>
-                  <i class="fa-solid fa-arrow-trend-up text-lg"></i>
-                </button>
-                <button type="button" class="difficulty-btn flex items-center justify-between rounded-lg px-4 py-4 text-left" data-difficulty="hard" data-icon="fa-gem">
+              <div class="difficulty-btn selected rounded-lg px-4 py-4 text-left">
+                <div class="flex items-center justify-between gap-4">
                   <span>
                     <span class="block font-bold">Advanced</span>
-                    <span class="block text-sm opacity-80">Academic and expressive vocabulary</span>
+                    <span class="block text-sm opacity-80">77 English words with Traditional Chinese meanings</span>
                   </span>
-                  <i class="fa-solid fa-gem text-lg"></i>
-                </button>
+                  <i class="fa-solid fa-check text-lg"></i>
+                </div>
+                <div class="mt-4 grid grid-cols-3 gap-2 text-center text-xs font-bold uppercase text-slate-300">
+                  <span class="rounded-lg bg-slate-950/45 px-2 py-2">Verbs</span>
+                  <span class="rounded-lg bg-slate-950/45 px-2 py-2">Adjectives</span>
+                  <span class="rounded-lg bg-slate-950/45 px-2 py-2">Nouns</span>
+                </div>
               </div>
 
               <button id="startButton" type="button" class="command-btn mt-7 flex w-full items-center justify-center gap-3 rounded-lg px-5 py-4 text-base font-extrabold text-white">
@@ -359,7 +350,7 @@
               </div>
               <div class="rounded-lg border border-slate-600/40 bg-slate-950/40 px-4 py-3 text-sm text-slate-300">
                 <i class="fa-solid fa-layer-group mr-2 text-emerald-300"></i>
-                <span id="difficultyTag">Beginner</span>
+                <span id="difficultyTag">Advanced</span>
               </div>
             </div>
 
@@ -521,22 +512,6 @@
     };
 
     const difficultyMeta = {
-      easy: {
-        label: "Beginner",
-        hint: "Everyday essentials with friendly pacing.",
-        icon: "fa-seedling",
-        accent: "#6366f1",
-        soft: "rgba(99, 102, 241, 0.18)",
-        strong: "rgba(99, 102, 241, 0.42)"
-      },
-      medium: {
-        label: "Intermediate",
-        hint: "Sharper nuance and usage.",
-        icon: "fa-arrow-trend-up",
-        accent: "#10b981",
-        soft: "rgba(16, 185, 129, 0.18)",
-        strong: "rgba(16, 185, 129, 0.40)"
-      },
       hard: {
         label: "Advanced",
         hint: "Academic and expressive vocabulary.",
@@ -549,7 +524,7 @@
 
     const state = {
       scene: "welcome",
-      difficulty: "easy",
+      difficulty: "hard",
       questions: [],
       currentIndex: 0,
       score: 0,
@@ -566,9 +541,6 @@
 
     const els = {
       globalProgress: document.getElementById("globalProgress"),
-      difficultyButtons: document.getElementById("difficultyButtons"),
-      difficultyHint: document.getElementById("difficultyHint"),
-      difficultyIcon: document.getElementById("difficultyIcon"),
       startButton: document.getElementById("startButton"),
       roundLabel: document.getElementById("roundLabel"),
       quizProgress: document.getElementById("quizProgress"),
@@ -589,6 +561,9 @@
       playAgainButton: document.getElementById("playAgainButton")
     };
 
+    let answerTimer = null;
+    let transitionTimer = null;
+
     function shuffle(items) {
       return [...items].sort(() => Math.random() - 0.5);
     }
@@ -605,6 +580,24 @@
         ...question,
         choices: shuffle([question.answer, ...distractors])
       };
+    }
+
+    function clearPendingTimers() {
+      if (answerTimer) clearTimeout(answerTimer);
+      if (transitionTimer) clearTimeout(transitionTimer);
+      answerTimer = null;
+      transitionTimer = null;
+    }
+
+    function sceneUrl(scene) {
+      const base = `${window.location.pathname}${window.location.search}`;
+      return scene === "welcome" ? base : `${base}#${scene}`;
+    }
+
+    function writeHistory(scene, mode = "push") {
+      const method = mode === "replace" ? "replaceState" : "pushState";
+      if (!window.history || !history[method]) return;
+      history[method]({ scene }, "", sceneUrl(scene));
     }
 
     function setAccent(difficulty) {
@@ -634,22 +627,8 @@
       state.scene = nextScene;
     }
 
-    function selectDifficulty(difficulty) {
-      state.difficulty = difficulty;
-      const meta = difficultyMeta[difficulty];
-      setAccent(difficulty);
-      els.difficultyHint.textContent = meta.hint;
-      els.difficultyIcon.innerHTML = `<i class="fa-solid ${meta.icon}"></i>`;
-
-      [...els.difficultyButtons.children].forEach(button => {
-        const isSelected = button.dataset.difficulty === difficulty;
-        button.classList.toggle("selected", isSelected);
-        const icon = button.querySelector("i");
-        icon.className = `fa-solid ${isSelected ? "fa-check" : button.dataset.icon} text-lg`;
-      });
-    }
-
     function resetRound() {
+      clearPendingTimers();
       const pool = vocabulary[state.difficulty];
       state.questions = shuffle(pool).slice(0, 10).map(question => prepareQuestion(question, pool));
       state.currentIndex = 0;
@@ -735,18 +714,25 @@
 
       els.streakCount.textContent = state.streak;
       els.scoreCount.textContent = state.score;
-      setTimeout(nextQuestion, 1200);
+      answerTimer = setTimeout(nextQuestion, 1200);
     }
 
     function nextQuestion() {
+      answerTimer = null;
+      if (state.scene !== "quiz") return;
+
       state.currentIndex += 1;
       els.globalProgress.style.width = `${(state.currentIndex / 10) * 100}%`;
       els.quizProgress.style.width = `${(state.currentIndex / 10) * 100}%`;
       els.questionCard.classList.add("slide-away");
 
-      setTimeout(() => {
+      transitionTimer = setTimeout(() => {
+        transitionTimer = null;
+        if (state.scene !== "quiz") return;
+
         if (state.currentIndex >= 10) {
           renderResults();
+          writeHistory("results", "replace");
           setScene("results");
         } else {
           renderQuestion();
@@ -825,7 +811,8 @@
       setTimeout(() => animateAccuracy(state.score), 260);
     }
 
-    function playAgain() {
+    function resetToMenu() {
+      clearPendingTimers();
       state.questions = [];
       state.currentIndex = 0;
       state.score = 0;
@@ -834,23 +821,38 @@
       state.incorrect = [];
       els.globalProgress.style.width = "0%";
       els.quizProgress.style.width = "0%";
+      els.choicesGrid.innerHTML = "";
+      els.questionCard.classList.remove("slide-away");
       setScene("welcome");
     }
 
-    els.difficultyButtons.addEventListener("click", event => {
-      const button = event.target.closest("[data-difficulty]");
-      if (!button) return;
-      selectDifficulty(button.dataset.difficulty);
-    });
+    function playAgain() {
+      resetToMenu();
+      writeHistory("welcome", "replace");
+    }
 
     els.startButton.addEventListener("click", () => {
       resetRound();
+      writeHistory("quiz");
       setScene("quiz");
     });
 
     els.playAgainButton.addEventListener("click", playAgain);
 
-    selectDifficulty(state.difficulty);
+    window.addEventListener("popstate", event => {
+      const scene = event.state && event.state.scene ? event.state.scene : "welcome";
+
+      if (scene === "welcome") {
+        resetToMenu();
+        return;
+      }
+
+      resetToMenu();
+      writeHistory("welcome", "replace");
+    });
+
+    setAccent(state.difficulty);
+    writeHistory("welcome", "replace");
   </script>
 </body>
 </html>
